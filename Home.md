@@ -1,1 +1,1 @@
-Welcome to the manifold wiki!
+These pages describe the theory and interesting implementation details of these algorithms. As I haven't had time to write any of this up for proper peer review yet, this is as close to a paper as you'll get for now. See the Table of Contents for navigation.
