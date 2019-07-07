@@ -1,0 +1,8 @@
+* Change symbolic perturbation to make better behavior for coplanar faces.
+* Add extrusion constructors for Manifold.
+* Build interesting samples.
+* Build a VSCode extension to render the output, thus making an OpenSCAD-like interface.
+* Build an OpenSCAD cross compiler to import objects and libraries.
+* Add slicing function to output Polygons from Manifolds.
+* Build a voxel system with Marching Cubes to generate complex Manifolds.
+* Build a straight skeleton library for Polygon offsets and building roofs.
