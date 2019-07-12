@@ -2,6 +2,8 @@
 * Add extrusion constructors for Manifold.
 * Build interesting samples.
 * Demonstrate a VSCode extension to render the output, thus making an OpenSCAD-like interface.
+* Do a perf pass to look into simple optimizations.
+* Add support for textures and other mesh properties.
 * Build an OpenSCAD cross compiler to import objects and libraries.
 * Build a sweep-plane algorithm to remove self-overlaps from Manifolds.
 * Add slicing function to output Polygons from Manifolds.
