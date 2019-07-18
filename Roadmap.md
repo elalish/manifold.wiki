@@ -3,10 +3,10 @@
 - [x] Create a manifold triangulator.
 - [x] Verify mesh Boolean's manifoldness guarantee.
 - [x] Flesh out Manifold's API.
-- [ ] Change symbolic perturbation to make better behavior for coplanar faces.
+- [ ] Change symbolic perturbation to improve behavior for coplanar faces.
 - [x] Add extrusion constructors for Manifold.
 - [ ] Build interesting samples.
-- [ ] Demonstrate a VSCode extension to render the output, thus making an OpenSCAD-like interface.
+- [ ] Demonstrate a VSCode extension to render the output for an OpenSCAD-like interface.
 - [ ] Expand the Polygon API to mirror the Manifold API.
 - [ ] Integrate code coverage results to the CI.
 - [ ] Do a perf pass to look into simple optimizations.
