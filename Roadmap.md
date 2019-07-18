@@ -11,6 +11,7 @@
 - [ ] Integrate code coverage results to the CI.
 - [ ] Do a perf pass to look into simple optimizations.
 - [ ] Add support for textures and other mesh properties.
+- [ ] Add Python bindings.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
 - [ ] Build a sweep-plane algorithm to remove self-overlaps from Manifolds.
 - [ ] Add slicing function to output Polygons from Manifolds.
