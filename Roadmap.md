@@ -10,6 +10,7 @@
 - [ ] Expand the Polygon API to mirror the Manifold API.
 - [ ] Integrate code coverage results to the CI.
 - [ ] Do a perf pass to look into simple optimizations.
+- [ ] Upgrade to CUDA 10, Ubuntu 18.04, Assimp 4.1
 - [ ] Add support for textures and other mesh properties.
 - [ ] Add Python bindings.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
