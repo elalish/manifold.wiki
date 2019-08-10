@@ -6,6 +6,7 @@
 - [ ] Change symbolic perturbation to improve behavior for coplanar faces.
 - [x] Add extrusion constructors for Manifold.
 - [ ] Build interesting samples.
+- [ ] Add mesh decimation to remove degenerate triangles. 
 - [ ] Demonstrate a VSCode extension to render the output for an OpenSCAD-like interface.
 - [ ] Expand the Polygon API to mirror the Manifold API.
 - [ ] Integrate code coverage results to the CI.
