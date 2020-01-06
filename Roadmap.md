@@ -2,7 +2,7 @@
 - [x] Write a parallel broad phase collider to speed up the Boolean.
 - [x] Create a manifold triangulator.
 - [x] Verify mesh Boolean's manifoldness guarantee.
-- [ ] Make triangulator geometrically robust to degeneracies.
+- [x] Make triangulator geometrically robust to degeneracies.
 - [x] Flesh out Manifold's API.
 - [ ] Change symbolic perturbation to improve behavior for coplanar faces.
 - [x] Add extrusion constructors for Manifold.
