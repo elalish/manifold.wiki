@@ -4,7 +4,7 @@
 - [x] Verify mesh Boolean's manifoldness guarantee.
 - [x] Make triangulator geometrically robust to degeneracies.
 - [x] Flesh out Manifold's API.
-- [ ] Change symbolic perturbation to improve behavior for coplanar faces.
+- [x] Change symbolic perturbation to improve behavior for coplanar faces.
 - [x] Add extrusion constructors for Manifold.
 - [ ] Build interesting samples.
 - [ ] Add mesh decimation to remove degenerate triangles. 
