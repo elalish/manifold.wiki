@@ -31,14 +31,23 @@ This page describes the theory and interesting implementation details of these a
 
 What does it mean to be manifold and why should you care? Here we are dealing with triangle meshes, which are a simple form of B-rep, or boundary representation, which is to say a solid that is represented implicitly by defining only its boundary, or surface. The trouble is, this implicit definition of solidity is only valid if the boundary is manifold, meaning has no gaps, holes or edges. Think of a Mobius strip: it is a surface, but it does not represent the boundary of any solid.
 
+This property is not important in 3D rendering, and is thus largely ignored in the animation world, and often even in the CAD world. It *is* important in engineering and manufacturing, because a non-manifold mesh does not define a solid and so any processing related to analyzing or building that object will either fail or become unreliable. Thus a large amount of middle-ware, both automated and manual, exists for fixing CAD models so they can be used downstream. Closing the design loop with powerful analysis tools like FEA and CFD in an automated optimization could vastly improve the efficiency of design, especially in conjunction with additive manufacturing's ability to easily build complex geometry. However, the lack of reliability of the computational geometry foundations, combined with the manual nature of CAD, means this level of round-trip automation is not currently feasible. 
+
+The goal of this library is to create a robust computational geometry foundation from which advanced use cases like the above can be realized. 
+
 ## Manifoldness definition
+
 There are many definitions of manifoldness, most of them from the realm of mathematics. Common definitions will tell you things like the set of manifold objects is not closed under Boolean operations (joining solids) because if you join two cubes along an edge, that edge will join to four surfaces instead of two, so it is no longer manifold. This is not a terribly useful definition in the realm of computational geometry.
 
 Instead, we choose here to separate the concepts of geometry and topology. We will define geometry as anything involving position in space. These will generally be represented in floating-point and mostly refers to vertex properties like positions, normals, etc (see [Overlaps](#overlaps)). Topology on the other hand, will be anything related to connection. These will generally be represented as integers and applies to faces and edges, which refer to each other and vertices by index.
 
 The key thing to remember is that topology is exact, while geometry is inexact due to floating-point rounding. For this reason, we will choose a definition of manifoldness which relies solely on topology, so as to get consistent results.
 
-As such we will use the same definition of manifoldness as is used in the 3D Manufacturing Format spec: [3MF Core Spec](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md), section 4.1 (disclosure: I wrote most of the 3MF core spec while I was a member of their working group). This definition has the convenient property that the set of manifold meshes IS closed under Boolean operations, since duplicate vertices are allowed as that is a geometric property.
+As such we will use the same definition of manifoldness as is used in the 3D Manufacturing Format spec: [3MF Core Spec](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md), section 4.1 (disclosure: I wrote most of the 3MF core spec while I was a member of their working group). Paraphrased:
+
+>Every edge of every triangle must contain the same two vertices (by index) as exactly one other triangle edge, and the start and end vertices must switch places between these two edges. The triangle vertices must appear in counter-clockwise order when viewed from the outside of the manifold.
+
+This definition has the convenient property that the set of manifold meshes IS closed under Boolean operations, since duplicate vertices are allowed as that is a geometric property.
 
 # Theory of the mesh Boolean
 
