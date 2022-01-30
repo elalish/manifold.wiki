@@ -70,7 +70,7 @@ By this definition, the inputs and results are considered approximate, bounded b
 
 ## Removing self-overlaps
 
-Of course wouldn't it be great to remove the overlaps from a single mesh rather than just between two independent meshes? Yes it would, but [Julian Smith](https://github.com/elalish/manifold/blob/master/docs/RobustBoolean.pdf) describes why his Boolean algorithm cannot be applied to the single mesh case. A sweep plane algorithm should be capable of this, but it won't be as parallelizable and it won't be simple, but it's still on my Road map.
+Of course wouldn't it be great to remove the overlaps from a single mesh rather than just between two independent meshes? Yes it would, but [Julian Smith](https://github.com/elalish/manifold/blob/master/docs/RobustBoolean.pdf) describes why his Boolean algorithm cannot be applied to the single mesh case. A sweep plane algorithm should be capable of this, but it won't be as parallelizable and it won't be simple, but it's still on my [Road map](#road-map).
 
 # Polygon triangulation
 
