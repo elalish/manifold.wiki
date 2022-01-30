@@ -10,7 +10,9 @@
 - [x] Upgrade to CUDA 11, Ubuntu 20.04, Assimp 5.0.
 - [x] Import/Export 3MF & glTF.
 - [x] Add mesh decimation to remove degenerate triangles. 
-- [ ] Enable smooth interpolation of triangle meshes.
+- [x] Do a perf pass to look into simple optimizations.
+- [x] Enable smooth interpolation of triangle meshes.
+- [x] Add support for textures and other mesh properties.
 - [ ] Add slicing function to output Polygons from Manifolds.
 - [ ] Build a voxel system with Marching Cubes to generate complex Manifolds.
 - [ ] Build a straight skeleton library for Polygon offsets and building roofs.
@@ -18,7 +20,5 @@
 - [ ] Demonstrate a VSCode extension to render the output for an OpenSCAD-like interface.
 - [ ] Expand the Polygon API to mirror the Manifold API.
 - [ ] Integrate code coverage results to the CI.
-- [ ] Do a perf pass to look into simple optimizations.
-- [ ] Add support for textures and other mesh properties.
 - [ ] Add Python bindings.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
