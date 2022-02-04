@@ -47,7 +47,7 @@ As such we will use the same definition of manifoldness as is used in the 3D Man
 
 >Every edge of every triangle must contain the same two vertices (by index) as exactly one other triangle edge, and the start and end vertices must switch places between these two edges. The triangle vertices must appear in counter-clockwise order when viewed from the outside of the manifold.
 
-This definition has the convenient property that the set of manifold meshes IS closed under Boolean operations, since duplicate vertices are allowed as that is a geometric property.
+This definition has the convenient property that the set of manifold meshes *is* closed under Boolean operations, since duplicate vertices are allowed as that is a geometric property.
 
 # Mesh Boolean
 
@@ -81,7 +81,7 @@ Smith's algorithm is actually capable of handling self-overlapping input, but th
 
 ## Definition of &epsilon;-valid
 
-> We define non-overlapping geometry in the usual fashion: taking the inputs as exact, every point in space that is not on the boundary has a winding number of either 0 or 1 (outside or inside, respectively). An &epsilon;-valid input is one for which there exists a perturbation of the vertices (each by a magnitude <= &epsilon;) for which this perturbation is non-overlapping. 
+> We define non-overlapping geometry in the usual fashion: taking the inputs as exact, every point in space that is not on the boundary has a winding number of either 0 or 1 (outside or inside, respectively). An &epsilon;-valid input is one for which there exists a perturbation of the vertices (each by a magnitude < &epsilon;) for which this perturbation is non-overlapping. 
 
 For convenience, when describing a manifold as self-overlapping, what we mean precisely is: not &epsilon;-valid. &epsilon; is known as the manifold's precision, which is generally a bound on its accrued numerical error rather than the precision of its floating-point representation. This definition applies equally to 3D manifolds and 2D polygons.
 
@@ -109,7 +109,19 @@ The trouble with &epsilon;-valid input is that the triangulator effectively has 
 
 # Degenerate removal
 
+Mesh simplification by edge collapse & edge swap is pretty well-trod territory, and considering I'm not even trying to operate on non-degenerate situations, it seemed that it should be fairly straightforward. Still, it was educational for me since there are a lot of tricky edge collapse situations that break manifoldness, generally by making four or more triangles meet at one edge. I handle these by duplicating the vertices and splitting the edge. An interesting effect of this strategy is that it only reduces the genus (number of handles) of the mesh, which means it helps clean up the topology of the mesh as well as the degenerate triangles. Note that it can also split the mesh into separate manifolds, as increasing the number of closed meshes also decreases the genus. The only way the genus increases is when a mesh collapses so far that it is completely removed, which I also consider topological cleanup. 
+
+Topological cleanup is an key step in this algorithm because the mesh Boolean operates exactly using symbolic perturbation, but on rounded floating-point input, which means it tends to create not just a lot of degenerate triangles, but also non-Euclidean topology in geometric features thinner than &epsilon;. To avoid confusing other computational geometry algorithms down the line, it's important to remove these invisible bits of cruft. I stress-test degenerate removal (and triangulation and the Boolean itself) by creating a Menger Sponge through three difference operations (cutting the holes through a cube in the X, Y, and Z directions). At the fourth order, this object can be shown to have a genus of 26,433. And since nearly every intersection is degenerate, even though the degenerate removal step in this case consumes a significant fraction of the run time, it still runs much faster than without it because it decreases the number of triangles being processed by the other steps by nearly an order of magnitude. 
+
+It turns out I cannot guarantee that all degenerate triangles (height < &epsilon;) are removed, since there are cases where the only way to do so would involve perturbing the shape of the object by more than &epsilon;. Therefore you cannot expect the output to be completely free of degenerate triangles, but rather to have the vast majority removed so as to increase the reliability and speed of many chained operations.
+
 # Vertex properties
+
+Handling vertex properties is tricky because I did not want to restrict what kinds of properties one could use, but that meant I also would not have enough information to update them internally. I settled instead on returning a `MeshRelation` object that for each output triangle, gives the `meshID` and triangle index it was cut from and for each of its vertices, either the original triangle vertex it corresponds to or its barycentric coordinates. This allows any type of property assigned to the original vertices to be interpolated as desired. 
+
+It's important to handle the relation at the triangle rather than vertex level, since along a Boolean intersection curve each vertex will have different properties on each side. Graphics libraries are generally not concerned with manifoldness, so they keep the properties 1:1 with the vertices and situations like this are handled by duplicating these vertices and effectively carving up the manifold into disjoint meshes. However, this operation cannot in general be undone because merging the nearby vertices would be a geometric operation and floating-point error means it would not necessarily come back to a manifold topological result. 
+
+One of the classes of degeneracy the [previous](#degenerate-removal) algorithm removes is coplanar triangles, since the triangulation step adds many "flat" edges, which often become extraneous when intersected during a subsequent operation. However, if some of these vertices have different properties on different triangles, this restricts what edges can be collapsed without affecting the interpolated surface properties. To handle this, I allow an arbitrary list of *n* floating-point properties to be given for the input mesh triangles, along with precision for each property. Internally this is used to determine which triangles are coplanar, not just geometrically, but in property space as well. It's still up to the user to re-apply these properties to the output mesh as desired, in whatever format is appropriate. 
 
 # Smooth mesh interpolation
 
