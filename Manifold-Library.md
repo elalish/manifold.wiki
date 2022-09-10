@@ -17,14 +17,15 @@ This page describes the theory and interesting implementation details of these a
 - [x] Do a perf pass to look into simple optimizations.
 - [x] Enable smooth interpolation of triangle meshes.
 - [x] Add support for textures and other mesh properties.
+- [x] Integrate code coverage results to the CI.
+- [x] Add Python bindings.
+- [x] Add a WASM build for web.
+- [x] Build an SDF voxel system to generate complex Manifolds.
+- [ ] Build a web-based editor akin to OpenSCAD/OpenJSCAD.
 - [ ] Add slicing function to output Polygons from Manifolds.
-- [ ] Build a voxel system with Marching Cubes to generate complex Manifolds.
 - [ ] Build a straight skeleton library for Polygon offsets and building roofs.
 - [ ] Build a sweep-plane algorithm to remove self-overlaps from Manifolds.
-- [ ] Demonstrate a VSCode extension to render the output for an OpenSCAD-like interface.
 - [ ] Expand the Polygon API to mirror the Manifold API.
-- [ ] Integrate code coverage results to the CI.
-- [ ] Add Python bindings.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
 
 # Manifoldness
@@ -67,7 +68,7 @@ A couple of key points glossed over in Smith's dissertation were the difficultie
 
 It's difficult to apply the big-O notion of performance to the mesh Boolean operation because of its very nature. Even if we assume that both input meshes have O(*n*) triangles, the resulting number of intersections (new vertices/triangles) could be anywhere from zero to O(*n*<sup>2</sup>) for sufficiently contrived geometry. However, to make the analysis somewhat meaningful for realistic cases, it is convenient to consider spheres, where the input's O(*n*) refers to partitioning the surface into *n* triangles of roughly equal edge lengths. If the two input spheres have a non-trivial overlap, then it is easy to see that there will be O(*n*<sup>1/2</sup>) intersections, since *n* refers to a two-dimensional surface, while the intersections refer to a one-dimensional curve. 
 
-Smith's algorithm would still be O(*n*<sup>2</sup>), since each triangle of the first mesh would need to be checked for intersection with each triangle from the second mesh. By using a Bounding Volume Hierarchy (BVH) broad phase, this is reduced to O(*n*log*n*) work, and better yet it is parallelized across a GPU. The rest of the computation ideally involves just the intersections, and so is only O(*n*<sup>1/2</sup>), though in practice this often takes longer than the broad phase. Largely this is because the triangulation and degenerate removal steps have not been parallelized. 
+Smith's algorithm would still be O(*n*<sup>2</sup>), since each triangle of the first mesh would need to be checked for intersection with each triangle from the second mesh. By using a [Bounding Volume Hierarchy](https://github.com/elalish/manifold/blob/master/docs/ParallelBVH.pdf) (BVH) broad phase, this is reduced to O(*n*log*n*) work, and better yet it is parallelized across a GPU. The rest of the computation ideally involves just the intersections, and so is only O(*n*<sup>1/2</sup>), though in practice this often takes longer than the broad phase. Largely this is because the triangulation and degenerate removal steps have not been parallelized. 
 
 This code base makes extensive use of NVidia's Thrust library, which is convenient for the vector-based parallelization used here and also allows the code to be compiled for either CPU or GPU. This is especially important since many computers don't have an NVidia GPU, for instance the free CI built into GitHub Actions. However, optimizing code for GPU parallelization also helps performance on CPU-based machines, as these practices aid in efficient cache usage and in pipelining operations. Now that C++20 parallel algorithms are available, it's on the [road map](#road-map) to switch, since that's what the Thrust library led to anyway and it will simplify and probably speed up the code. 
 
@@ -77,7 +78,7 @@ While manifoldness is the exact, topological part of our system, this is a geome
 
 Given that the whole point of the mesh Boolean is to remove overlaps, why not make that part of the guarantee? The reason is better described by [Julian Smith](https://github.com/elalish/manifold/blob/master/docs/RobustBoolean.pdf), but to paraphrase: it's hard. Limited machine precision means it is nearly impossible to get consistent geometric results. This is a problem not just for a Boolean algorithm, but even for simple linear operations like rotation. If we loosely define a marginal mesh as one which is close to self-overlapping, but not quite (by some arbitrary metric), then the rounding involved with rotating it by some angle can easily make it cross over to actually self-overlapping. 
 
-Smith's algorithm is actually capable of handling self-overlapping input, but this creates self-overlapping polygons in the output, and triangulating these is so arbitrary that it often turns small overlaps into huge overlaps. Therefore, this 3D Boolean instead only guarantees a solution in the case of non-overlapping input. However, given the output of one operation should be valid input to the next, and given the above difficulties with marginal input, we need a different definition of valid input.
+This mesh Boolean algorithm guarantees manifold output, only requiring that all input is also manifold. In the case of a self-overlapping input mesh, it is possible the triangulator will build output surfaces incorrectly. However, this algorithm is designed to safely handle marginal input meshes. To be precise about this, we need a definition of valid geometry, so that we can say geometrically-valid input will produce geometrically-valid output.
 
 ## Definition of &epsilon;-valid
 
@@ -86,6 +87,8 @@ Smith's algorithm is actually capable of handling self-overlapping input, but th
 For convenience, when describing a manifold as self-overlapping, what we mean precisely is: not &epsilon;-valid. &epsilon; is known as the manifold's precision, which is generally a bound on its accrued numerical error rather than the precision of its floating-point representation. This definition applies equally to 3D manifolds and 2D polygons.
 
 By this definition, the inputs and results are considered approximate, bounded by their respective precisions which are tracked internally. Therefore, any geometric differences within this precision are considered "in the noise" and are not considered to affect the geometric validity of the result. This is used extensively by the triangulation and degenerate removal steps to simplify the manifold and increase robustness of the algorithm. 
+
+This library's goal is to always produce &epsilon;-valid output from &epsilon;-valid input meshes. This cannot be mathematically proven in the way of the manifoldness guarantee, but any example to the contrary will be taken as a serious bug. The manifoldness guarantee still applies even when the input is not &epsilon;-valid, and for many cases the resulting geometry is as expected, but it cannot be relied upon. The key is that marginal geometry is processed correctly, as this is very common in practice. 
 
 ## Removing self-overlaps
 
@@ -105,7 +108,9 @@ Also promising was [Earcut](https://github.com/mapbox/earcut.hpp), based on Dave
 
 The triangulators linked above work by ear-clipping, which is a method of triangulating a simple polygon that is fairly straight-forward. However, in order to handle non-simple polygons, they must first keyhole the contours together to form a simple polygon. Unfortunately this key-holing step is where most of the code complexity comes in, and tends to be the source of most of the bugs. I opted to solve polygon triangulation using [monotone subdivision](https://github.com/elalish/manifold/blob/master/docs/Triangulation.pdf) instead, which is a sweep-line algorithm. It has the advantage of being O(*n*log*n*) instead of O(*n*<sup>2</sup>) like ear-clipping. Some say it is more complicated than ear-clipping, but I would say perhaps not more complicated than key-holing, at least if one is going for a solution robust to degeneracies. 
 
-The trouble with &epsilon;-valid input is that the triangulator effectively has to find a valid perturbation, and this perturbation affects things like sweep-line ordering. Therefore my version of monotone subdivision actually runs the sweep-line forwards and backwards, where the first pass reorders the degenerate points based on non-degenerate geometry that may be distantly-connected, while the second pass does the subdivision based on the now valid perturbation. Unlike Smith's work on polygonal manifolds, I don't think I can prove this triangulator never fails, but it is exceptionally robust from having a lot of truly hideous degenerate polygons with lots of holes thrown at it by the Boolean op. Even so, I eventually realized that the degenerates would just keep piling up as more Boolean operations were strung together and I'd never get robustness or clean output unless I removed them. 
+The trouble with &epsilon;-valid input is that the triangulator effectively has to find a valid perturbation, and this perturbation affects things like sweep-line ordering. Therefore my version of monotone subdivision actually runs the sweep-line forwards and backwards, where the first pass reorders the degenerate points based on non-degenerate geometry that may be distantly-connected, while the second pass does the subdivision based on the now valid perturbation. 
+
+The monotone subdivision will fail for &epsilon;-invalid input, but the monotone triangulator is designed to guarantee a manifold triangulation whether or not the input polygons are actually monotone. In this way we can maintain geometric robustness for &epsilon;-valid input, but still fall back to our manifoldness guarantee otherwise. 
 
 # Degenerate removal
 
@@ -115,7 +120,7 @@ Topological cleanup is an key step in this algorithm because the mesh Boolean op
 
 I stress-test degenerate removal (and triangulation and the Boolean itself) by creating a Menger Sponge through three difference operations (cutting the holes through a cube in the X, Y, and Z directions). At the fourth order, this object can be shown to have a genus of 26,433. And since nearly every intersection is degenerate, even though the degenerate removal step in this case consumes a significant fraction of the run time, it still runs much faster than without it because it decreases the number of triangles being processed by the other steps by nearly an order of magnitude. 
 
-It turns out I cannot guarantee that all degenerate triangles (height < &epsilon;) are removed, since there are cases where the only way to do so would involve perturbing the shape of the object by more than &epsilon;. Therefore you cannot expect the output to be completely free of degenerate triangles, but rather to have the vast majority removed so as to increase the reliability and speed of many chained operations.
+It turns out I cannot guarantee that all degenerate triangles (height < &epsilon;) are removed, since there are cases where the only way to do so would involve perturbing the shape of the object by more than &epsilon;. Therefore you cannot expect the output to be completely free of degenerate triangles, but rather to have the vast majority removed so as to increase the speed of many chained operations.
 
 # Vertex properties
 
@@ -137,7 +142,7 @@ G2 continuity (continuous curvature) is specifically a non-goal, which is somewh
 
 ## Edge Beziers
 
-I decided to take a transfinite approach to triangle interpolation, specifically using a side-vertex method. However, instead of basing the function directly on vertex normals, I instead specify two extra control points on each edge that interpolate the edge as a weighted cubic Bezier curve. The tilt of the tangent plane along this curve is defined by the two tangent vectors along the triangle's other two sides. This is done in such a way as to guarantee that if the nearest control points of two adjacent triangles are coplanar with their vertex and likewise for the other end of the edge, then the surface will be G1 continuous across this edge. 
+I decided to take a transfinite approach to triangle interpolation, specifically using a [side-vertex](https://github.com/elalish/manifold/blob/master/docs/TriangleInterpolation.pdf) method. However, instead of basing the function directly on vertex normals, I instead specify two extra control points on each edge that interpolate the edge as a weighted cubic Bezier curve. The tilt of the tangent plane along this curve is defined by the two tangent vectors along the triangle's other two sides. This is done in such a way as to guarantee that if the nearest control points of two adjacent triangles are coplanar with their vertex and likewise for the other end of the edge, then the surface will be G1 continuous across this edge. 
 
 To make a surface G1 everywhere, simply ensure all the control points for each vertex are on its tangent plane. Creased edges appear where two different tangent planes meet; to ensure the crease curve itself is G1, simply ensure its control points are colinear with their vertex. By using weighted Bezier control points we can create circular arcs, which are good for minimizing maximum curvature. The triangular patch certainly doesn't make any guarantees about minimizing anything, but it is generally well-behaved with respect to the goals stated above, and is reasonably efficient to calculate. 
 
