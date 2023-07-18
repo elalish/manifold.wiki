@@ -21,12 +21,15 @@ This page describes the theory and interesting implementation details of these a
 - [x] Add Python bindings.
 - [x] Add a WASM build for web.
 - [x] Build an SDF voxel system to generate complex Manifolds.
-- [ ] Build a web-based editor akin to OpenSCAD/OpenJSCAD.
+- [x] Build a web-based [editor](https://manifoldcad.org) akin to OpenSCAD/OpenJSCAD.
+- [x] Add Python bindings
+- [x] Add C bindings
+- [x] Expand the Polygon API to mirror the Manifold API.
+- [x] Add Convex Hull support
 - [ ] Add slicing function to output Polygons from Manifolds.
-- [ ] Build a straight skeleton library for Polygon offsets and building roofs.
 - [ ] Build a sweep-plane algorithm to remove self-overlaps from Manifolds.
-- [ ] Expand the Polygon API to mirror the Manifold API.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
+- [ ] Build a straight skeleton library for Polygon offsets and building roofs.
 
 # Manifoldness
 
@@ -116,7 +119,7 @@ The monotone subdivision will fail for &epsilon;-invalid input, but the monotone
 
 Mesh simplification by edge collapse & edge swap is pretty well-trod territory, and considering I'm not even trying to operate on non-degenerate situations, it seemed that it should be fairly straightforward. Still, it was educational for me since there are a lot of tricky edge collapse situations that break manifoldness, generally by making four or more triangles meet at one edge. I handle these by duplicating the vertices and splitting the edge. An interesting effect of this strategy is that it only reduces the genus (number of handles) of the mesh, which means it helps clean up the topology of the mesh as well as the degenerate triangles. Note that it can also split the mesh into separate manifolds, as increasing the number of closed meshes also decreases the genus. The only way the genus increases is when a mesh collapses so far that it is completely removed, which I also consider topological cleanup. 
 
-Topological cleanup is an key step in this algorithm because the mesh Boolean operates exactly using symbolic perturbation, but on rounded floating-point input, which means it tends to create not just a lot of degenerate triangles, but also non-Euclidean topology in geometric features thinner than &epsilon;. To avoid confusing other computational geometry algorithms down the line, it's important to remove these invisible bits of cruft. 
+Topological cleanup is a key step in this algorithm because the mesh Boolean operates exactly using symbolic perturbation, but on rounded floating-point input, which means it tends to create not just a lot of degenerate triangles, but also non-Euclidean topology in geometric features thinner than &epsilon;. To avoid confusing other computational geometry algorithms down the line, it's important to remove these invisible bits of cruft. 
 
 I stress-test degenerate removal (and triangulation and the Boolean itself) by creating a Menger Sponge through three difference operations (cutting the holes through a cube in the X, Y, and Z directions). At the fourth order, this object can be shown to have a genus of 26,433. And since nearly every intersection is degenerate, even though the degenerate removal step in this case consumes a significant fraction of the run time, it still runs much faster than without it because it decreases the number of triangles being processed by the other steps by nearly an order of magnitude. 
 
@@ -124,11 +127,25 @@ It turns out I cannot guarantee that all degenerate triangles (height < &epsilon
 
 # Vertex properties
 
-Handling vertex properties is tricky because I did not want to restrict what kinds of properties one could use, but that meant I also would not have enough information to update them internally. I settled instead on returning a `MeshRelation` object that for each output triangle, gives the `meshID` and triangle index it was cut from and for each of its vertices, either the original triangle vertex it corresponds to or its barycentric coordinates. This allows any type of property assigned to the original vertices to be interpolated as desired. 
+Vertices and properties are not 1:1, since along a Boolean intersection curve each vertex will have different properties on each side. Graphics libraries are generally not concerned with manifoldness, so they keep the properties 1:1 with the vertices and situations like this are handled by duplicating these vertices and effectively carving up the mesh into disjoint primitives. However, this operation cannot in general be undone because merging the nearby vertices would be a geometric operation and floating-point error means it would not necessarily come back to a manifold topological result. 
 
-It's important to handle the relation at the triangle rather than vertex level, since along a Boolean intersection curve each vertex will have different properties on each side. Graphics libraries are generally not concerned with manifoldness, so they keep the properties 1:1 with the vertices and situations like this are handled by duplicating these vertices and effectively carving up the manifold into disjoint meshes. However, this operation cannot in general be undone because merging the nearby vertices would be a geometric operation and floating-point error means it would not necessarily come back to a manifold topological result. 
+To address this gap and allow for easy interoperability with graphics libraries, we developed the [`MeshGL`](https://manifoldcad.org/docs/html/structmanifold_1_1_mesh_g_l.html) input/output structure. This contains flat buffers designed to drop straight into GL commands, with vertices duplicated as necessary so that all vertex properties are interleaved into a single buffer. However, it contains additional merge vectors which define the vertex duplication topologically, so that the manifold can be reliably and losslessly reproduced. 
 
-One of the classes of degeneracy the [previous](#degenerate-removal) algorithm removes is coplanar triangles, since the triangulation step adds many "flat" edges, which often become extraneous when intersected during a subsequent operation. However, if some of these vertices have different properties on different triangles, this restricts what edges can be collapsed without affecting the interpolated surface properties. To handle this, I allow an arbitrary list of *n* floating-point properties to be given for the input mesh triangles, along with precision for each property. Internally this is used to determine which triangles are coplanar, not just geometrically, but in property space as well. It's still up to the user to re-apply these properties to the output mesh as desired, in whatever format is appropriate. 
+## glTF interop
+
+The above merge vectors have been added to a proposed [glTF manifold extension](https://github.com/KhronosGroup/glTF/pull/2286), allowing glTF to become an efficient, lossless transmission format suitable for the input and output of this library. Within our repository you can also find a small JS library for glTF I/O, suitable for use with our WASM bindings. This is used by [ManifoldCAD.org](https://manifoldcad.org/) to generate glTF with the manifold extension. 
+
+Of course most existing glTF models do not use the new manifold extension, and many do not even attempt to represent a solid mesh. However, some glTFs *look* manifold and are only stopped by the requirement to duplicate vertices along property boundaries. For these we have the `MeshGL.Merge` method, which fills in the merge vectors by matching up all vertices along open edges within `precision` of each other. There is no guarantee this will produce a manifold mesh, but if it does, the result can be re-exported as a glTF *with* the manifold extension, ensuring its integrity from then on. You can try this live in our [glTF example](https://manifoldcad.org/make-manifold.html), which converts all the meshes it can to manifolds and exports just those with the manifold extension. 
+
+## Keeping track of relationships
+
+Manifold has no understanding of vertex properties, only that there are *n* channels of floats that can be linearly interpolated over each triangle. It is up to the user to keep track of their meaning, for instance by keeping a mapping of channel indices to semantics such as UV coordinates or vertex colors. Manifold makes no assumption that different objects have consistent property channels, or even number of channels. Instead, it keeps the portions of a manifold from separate objects separate, so that there is no chance of mixing and matching properties that do not relate. 
+
+Each Manifold that is constructed from scratch gets a unique, sequential `originalID`. Any Manifold built from multiple Manifolds, e.g. by Boolean operations, will have each triangle refer back to the input face it is a subset of by its `originalID` and `faceID`. The `faceID` is a triangle index of the input mesh. If that triangle was coplanar with others (including the vertex properties), then they are considered a face and the index of the largest area triangle of that face is used as the `faceID` for all of those triangles. 
+
+The `originalID` is useful for reapplying materials, since objects with different materials may have been combined using Boolean operations. Internally, each copy of a given input is tracked separately to ensure their triangles do not get incorrectly merged together. In the output `MeshGL` this is visible as the separate triangle runs - each run is from exactly one input mesh instance. These instances are sorted by `originalID` so that if the distinction between copies is unimportant, you can easily pull an overall run of consistent material instead, e.g. for a draw call. 
+
+You can also use `ReserveIDs` to generate an input `MeshGL` with multiple triangle runs that will be kept through operations for reference later. Alternately, reference information can be removed by calling `AsOriginal`, which recalculates coplanar faces and collapses unnecessary edges. This can be useful e.g. if a new material is being applied uniformly to this object, or if no vertex properties are present and one wants to collapse all unnecessary edges that may have arisen from Boolean operations between coplanar faces. 
 
 # Smooth mesh interpolation
 
