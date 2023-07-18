@@ -22,13 +22,14 @@ This page describes the theory and interesting implementation details of these a
 - [x] Add a WASM build for web.
 - [x] Build an SDF voxel system to generate complex Manifolds.
 - [x] Build a web-based [editor](https://manifoldcad.org) akin to OpenSCAD/OpenJSCAD.
-- [x] Add Python bindings
 - [x] Add C bindings
+- [x] Publish a glTF extension to save manifolds to disk.
 - [x] Expand the Polygon API to mirror the Manifold API.
 - [x] Add Convex Hull support
 - [ ] Add slicing function to output Polygons from Manifolds.
 - [ ] Build a sweep-plane algorithm to remove self-overlaps from Manifolds.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
+- [ ] Publish a glTF extension for smooth interpolation of meshes.
 - [ ] Build a straight skeleton library for Polygon offsets and building roofs.
 
 # Manifoldness
