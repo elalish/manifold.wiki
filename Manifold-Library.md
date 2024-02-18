@@ -26,7 +26,7 @@ This page describes the theory and interesting implementation details of these a
 - [x] Publish a glTF extension to save manifolds to disk.
 - [x] Expand the Polygon API to mirror the Manifold API.
 - [x] Add Convex Hull support
-- [ ] Add slicing function to output Polygons from Manifolds.
+- [x] Add slicing function to output Polygons from Manifolds.
 - [ ] Build a sweep-plane algorithm to remove self-overlaps from Manifolds.
 - [ ] Build an OpenSCAD cross compiler to import objects and libraries.
 - [ ] Publish a glTF extension for smooth interpolation of meshes.
@@ -110,11 +110,9 @@ Also promising was [Earcut](https://github.com/mapbox/earcut.hpp), based on Dave
 
 ## My solution
 
-The triangulators linked above work by ear-clipping, which is a method of triangulating a simple polygon that is fairly straight-forward. However, in order to handle non-simple polygons, they must first keyhole the contours together to form a simple polygon. Unfortunately this key-holing step is where most of the code complexity comes in, and tends to be the source of most of the bugs. I opted to solve polygon triangulation using [monotone subdivision](https://github.com/elalish/manifold/blob/master/docs/Triangulation.pdf) instead, which is a sweep-line algorithm. It has the advantage of being O(*n*log*n*) instead of O(*n*<sup>2</sup>) like ear-clipping. Some say it is more complicated than ear-clipping, but I would say perhaps not more complicated than key-holing, at least if one is going for a solution robust to degeneracies. 
+The triangulators linked above work by ear-clipping, which is a method of triangulating a simple polygon that is fairly straight-forward. However, in order to handle non-simple polygons, they must first keyhole the contours together to form a simple polygon. Unfortunately this key-holing step is where most of the code complexity comes in, and tends to be the source of most of the bugs. My first polygon triangulator used [monotone subdivision](https://github.com/elalish/manifold/blob/master/docs/Triangulation.pdf) instead, which is a sweep-line algorithm. It has the advantage of being O(*n*log*n*) instead of O(*n*<sup>2</sup>) like ear-clipping. Unfortunately, it become very complicated trying to make a sweep-line algorithm handle the uncertainty of &epsilon;-valid input, since it meant you can't rely on sort ordering. 
 
-The trouble with &epsilon;-valid input is that the triangulator effectively has to find a valid perturbation, and this perturbation affects things like sweep-line ordering. Therefore my version of monotone subdivision actually runs the sweep-line forwards and backwards, where the first pass reorders the degenerate points based on non-degenerate geometry that may be distantly-connected, while the second pass does the subdivision based on the now valid perturbation. 
-
-The monotone subdivision will fail for &epsilon;-invalid input, but the monotone triangulator is designed to guarantee a manifold triangulation whether or not the input polygons are actually monotone. In this way we can maintain geometric robustness for &epsilon;-valid input, but still fall back to our manifoldness guarantee otherwise. 
+Our current triangulator is based on Dave Eberly's Ear Clipping algorithm, but adjusted to handle &epsilon;-valid input by making small loops that only run in degenerate cases. If a right-left check is too close to call, the algorithm walks the neighbors until the check becomes certain. This algorithm is much simpler than monotone subdivision and therefore more robust. Sorting the ears improves the quality of the triangulation and the algorithm naturally terminates with a manifold result even when the input is &epsilon;-invalid. The only downside is the O(*n*<sup>2</sup>), which is rarely a problem, but a big one when it is. We're working to add our BVH collider to fix this for the large polygon cases. 
 
 # Degenerate removal
 
@@ -134,7 +132,7 @@ To address this gap and allow for easy interoperability with graphics libraries,
 
 ## glTF interop
 
-The above merge vectors have been added to a proposed [glTF manifold extension](https://github.com/KhronosGroup/glTF/pull/2286), allowing glTF to become an efficient, lossless transmission format suitable for the input and output of this library. Within our repository you can also find a small JS library for glTF I/O, suitable for use with our WASM bindings. This is used by [ManifoldCAD.org](https://manifoldcad.org/) to generate glTF with the manifold extension. 
+The above merge vectors have been added to a published [glTF manifold extension](https://github.com/KhronosGroup/glTF/pull/2286), allowing glTF to become an efficient, lossless transmission format suitable for the input and output of this library. Within our repository you can also find a small JS library for glTF I/O, suitable for use with our WASM bindings. This is used by [ManifoldCAD.org](https://manifoldcad.org/) to generate glTF with the manifold extension. 
 
 Of course most existing glTF models do not use the new manifold extension, and many do not even attempt to represent a solid mesh. However, some glTFs *look* manifold and are only stopped by the requirement to duplicate vertices along property boundaries. For these we have the `MeshGL.Merge` method, which fills in the merge vectors by matching up all vertices along open edges within `precision` of each other. There is no guarantee this will produce a manifold mesh, but if it does, the result can be re-exported as a glTF *with* the manifold extension, ensuring its integrity from then on. You can try this live in our [glTF example](https://manifoldcad.org/make-manifold.html), which converts all the meshes it can to manifolds and exports them using the manifold extension. 
 
